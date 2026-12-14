@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}数据看板 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">数据看板</h4>
+  <span class="text-muted">数据来自数据库实时聚合</span>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">今日入场</div>
+      <div class="metric-value text-primary">{{ today_entries }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">今日出场</div>
+      <div class="metric-value text-success">{{ today_exits }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">在场车辆 / 总车位</div>
+      <div class="metric-value">{{ occupied }} / {{ total_spaces }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">占用率</div>
+      <div class="metric-value text-warning">{{ occupancy_rate }}%</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">今日收入</div>
+      <div class="metric-value text-danger">¥{{ today_income }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card metric-card"><div class="card-body">
+      <div class="metric-label">待处理异常</div>
+      <div class="metric-value text-dark">{{ pending_anomalies }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <h6 class="mb-0">近 7 日收入趋势（元）</h6>
+      <div id="incomeChart" class="chart-box"></div>
+    </div></div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card"><div class="card-body">
+      <h6 class="mb-0">车型分布</h6>
+      <div id="typeChart" class="chart-box"></div>
+    </div></div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card"><div class="card-body">
+      <h6 class="mb-0">24 小时进场分布（近 7 日）</h6>
+      <div id="hourChart" class="chart-box"></div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/echarts/echarts.min.js' %}"></script>
+{{ income_dates|json_script:"incomeDates" }}
+{{ income_values|json_script:"incomeValues" }}
+{{ type_data|json_script:"typeData" }}
+{{ hour_counts|json_script:"hourCounts" }}
+<script>
+  const incomeDates = JSON.parse(document.getElementById('incomeDates').textContent);
+  const incomeValues = JSON.parse(document.getElementById('incomeValues').textContent);
+  const typeData = JSON.parse(document.getElementById('typeData').textContent);
+  const hourCounts = JSON.parse(document.getElementById('hourCounts').textContent);
+
+  const incomeChart = echarts.init(document.getElementById('incomeChart'));
+  incomeChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 30, bottom: 30 },
+    xAxis: { type: 'category', data: incomeDates },
+    yAxis: { type: 'value' },
+    series: [{ type: 'line', smooth: true, areaStyle: { opacity: 0.15 }, data: incomeValues, itemStyle: { color: '#2c5282' } }]
+  });
+
+  const typeChart = echarts.init(document.getElementById('typeChart'));
+  typeChart.setOption({
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0 },
+    series: [{ type: 'pie', radius: ['35%', '65%'], data: typeData }]
+  });
+
+  const hourChart = echarts.init(document.getElementById('hourChart'));
+  hourChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 30, bottom: 30 },
+    xAxis: { type: 'category', data: Array.from({ length: 24 }, (_, i) => i + '时') },
+    yAxis: { type: 'value' },
+    series: [{ type: 'bar', data: hourCounts, itemStyle: { color: '#3182ce' } }]
+  });
+
+  window.addEventListener('resize', () => {
+    incomeChart.resize(); typeChart.resize(); hourChart.resize();
+  });
+</script>
+{% endblock %}

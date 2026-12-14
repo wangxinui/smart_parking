@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}计费规则 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">停车计费规则配置</h4>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <form id="ruleForm">
+        <div class="row">
+          <div class="col-6 mb-3">
+            <label class="form-label">免费时长（分钟）</label>
+            <input class="form-control" type="number" min="0" step="1" name="free_minutes" value="{{ rule.free_minutes }}">
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label">首段时长（分钟）</label>
+            <input class="form-control" type="number" min="1" step="1" name="first_hour_minutes" value="{{ rule.first_hour_minutes }}">
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label">首段单价（元）</label>
+            <input class="form-control" type="number" min="0" step="0.01" name="first_hour_price" value="{{ rule.first_hour_price }}">
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label">后续单价（元/小时）</label>
+            <input class="form-control" type="number" min="0" step="0.01" name="subsequent_hour_price" value="{{ rule.subsequent_hour_price }}">
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label">计费单位（分钟）</label>
+            <input class="form-control" type="number" min="1" step="1" name="round_unit_minutes" value="{{ rule.round_unit_minutes }}">
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label">日封顶（元）</label>
+            <input class="form-control" type="number" min="0" step="0.01" name="daily_cap" value="{{ rule.daily_cap }}">
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit">保存规则</button>
+        <div id="ruleMsg" class="mt-3"></div>
+      </form>
+    </div></div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <h6 class="mb-2">规则说明</h6>
+      <ul class="small text-muted mb-0">
+        <li>停车时长 ≤ 免费时长 → 免费；</li>
+        <li>超过免费时长后：首段时长内按首段单价收费，超出部分按「后续单价/小时」计费，时长按计费单位向上取整；</li>
+        <li>单自然日最高收取「日封顶」元；</li>
+        <li>跨天按自然日分别计算并分别封顶；</li>
+        <li>月卡有效期内的车辆出场免收停车费。</li>
+      </ul>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('ruleForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const res = await apiPost("{% url 'parking:api_billing_rule' %}", new FormData(this));
+    const box = document.getElementById('ruleMsg');
+    if (res.status) {
+      box.innerHTML = '<div class="alert alert-success py-2">计费规则已保存，后续出场将按新规则计费。</div>';
+    } else {
+      showFormErrors(this, res.errors);
+      if (res.error && !res.errors) {
+        box.innerHTML = '<div class="alert alert-danger py-2">' + res.error + '</div>';
+      }
+    }
+  });
+</script>
+{% endblock %}

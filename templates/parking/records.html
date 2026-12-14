@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}停车记录 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">停车记录与台账</h4>
+  <button class="btn btn-outline-success" onclick="exportExcel()">导出 Excel</button>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 mb-3" method="get" id="filterForm">
+      <div class="col-auto"><input class="form-control" name="plate" value="{{ plate }}" placeholder="车牌号"></div>
+      <div class="col-auto">
+        <select class="form-select" name="status">
+          <option value="">全部状态</option>
+          {% for v, label in status_choices %}
+          <option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto"><input class="form-control" type="date" name="start_date" value="{{ start_date }}"></div>
+      <div class="col-auto"><span class="text-muted">至</span></div>
+      <div class="col-auto"><input class="form-control" type="date" name="end_date" value="{{ end_date }}"></div>
+      <div class="col-auto"><button class="btn btn-outline-primary" type="submit">筛选</button></div>
+      <div class="col-auto"><a class="btn btn-outline-secondary" href="{% url 'parking:records' %}">重置</a></div>
+    </form>
+
+    <div id="recordsListBox">
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <th>车牌号</th><th>入场时间</th><th>出场时间</th><th>时长(分)</th>
+              <th>金额(元)</th><th>状态</th><th>来源</th><th>操作员</th><th>抓拍图</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in page_obj %}
+            <tr>
+              <td class="fw-semibold">{{ r.plate_number }}</td>
+              <td>{{ r.entry_time|date:'Y-m-d H:i:s' }}</td>
+              <td>{{ r.exit_time|date:'Y-m-d H:i:s'|default:'—' }}</td>
+              <td>{{ r.duration_minutes|default:'—' }}</td>
+              <td>{{ r.amount|default:'—' }}</td>
+              <td>
+                {% if r.status == 'parking' %}<span class="badge bg-primary">在场</span>
+                {% elif r.status == 'paid' %}<span class="badge bg-success">已收费</span>
+                {% elif r.status == 'free' %}<span class="badge bg-info">免费</span>
+                {% elif r.status == 'monthly' %}<span class="badge bg-warning text-dark">月卡</span>
+                {% else %}<span class="badge bg-danger">异常</span>{% endif %}
+              </td>
+              <td>{{ r.get_source_display }}</td>
+              <td>{{ r.operator.username|default:'—' }}</td>
+              <td>
+                {% if r.entry_image %}<img src="{{ r.entry_image.url }}" width="50" height="32" title="入口图">{% endif %}
+                {% if r.exit_image %}<img src="{{ r.exit_image.url }}" width="50" height="32" title="出口图">{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" class="text-center text-muted">暂无记录</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include 'partials/pagination.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function exportExcel() {
+    const f = document.getElementById('filterForm');
+    const fd = new FormData(f);
+    const params = new URLSearchParams();
+    for (const [k, v] of fd.entries()) { if (v) params.append(k, v); }
+    window.location.href = "{% url 'parking:records_export' %}?" + params.toString();
+  }
+</script>
+{% endblock %}

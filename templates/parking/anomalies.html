@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}异常台账 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">异常台账</h4>
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 mb-3" method="get">
+      <div class="col-auto">
+        <select class="form-select" name="status">
+          <option value="">全部状态</option>
+          <option value="pending" {% if status == 'pending' %}selected{% endif %}>未处理</option>
+          <option value="handled" {% if status == 'handled' %}selected{% endif %}>已处理</option>
+        </select>
+      </div>
+      <div class="col-auto"><button class="btn btn-outline-primary" type="submit">筛选</button></div>
+      <div class="col-auto"><a class="btn btn-outline-secondary" href="{% url 'parking:anomalies' %}">重置</a></div>
+    </form>
+
+    <div id="anomalyListBox">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>车牌号</th><th>异常类型</th><th>说明</th><th>处理状态</th>
+            <th>处理人</th><th>处理时间</th><th>创建时间</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in page_obj %}
+          <tr>
+            <td class="fw-semibold">{{ a.plate_number }}</td>
+            <td><span class="badge bg-danger">{{ a.get_anomaly_type_display }}</span></td>
+            <td>{{ a.description }}</td>
+            <td>
+              {% if a.status == 'pending' %}<span class="badge bg-warning text-dark">未处理</span>
+              {% else %}<span class="badge bg-success">已处理</span>{% endif %}
+            </td>
+            <td>{{ a.handled_by.username|default:'—' }}</td>
+            <td>{{ a.handled_at|date:'Y-m-d H:i:s'|default:'—' }}</td>
+            <td>{{ a.created_at|date:'Y-m-d H:i:s' }}</td>
+            <td>
+              {% if a.status == 'pending' %}
+              <button class="btn btn-sm btn-outline-success" onclick="handleAnomaly({{ a.id }})">标记处理</button>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center text-muted">暂无异常记录</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% include 'partials/pagination.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function handleAnomaly(id) {
+    if (!confirm('确认标记该异常为已处理吗？')) return;
+    const res = await apiPost("{% url 'parking:anomaly_handle' %}", { id });
+    if (res.status) await refreshPart(location.href, 'anomalyListBox');
+    else alert(res.error || '操作失败');
+  }
+</script>
+{% endblock %}

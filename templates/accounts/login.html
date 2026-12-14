@@ -1,0 +1,48 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 - 智慧停车管理系统</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="login-body">
+  <div class="card login-card shadow">
+    <div class="card-body p-4">
+      <h4 class="text-center mb-1">智慧停车管理系统</h4>
+      <p class="text-center text-muted small mb-4">校园/园区停车场 Web 管理平台</p>
+      <form method="post" action="{% url 'accounts:login' %}">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>
+        {% endif %}
+        <div class="mb-3">
+          <label class="form-label">用户名</label>
+          <input class="form-control" name="username" value="{{ form.username.value|default_if_none:'' }}" autocomplete="username">
+          {% for e in form.username.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label">密码</label>
+          <input class="form-control" type="password" name="password" autocomplete="current-password">
+          {% for e in form.password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label">验证码</label>
+          <div class="input-group">
+            <input class="form-control" name="captcha" autocomplete="off">
+            <img id="captchaImg" src="{% url 'accounts:captcha' %}" alt="验证码" class="captcha-img" title="点击刷新" onclick="refreshCaptcha()">
+          </div>
+          {% for e in form.captcha.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <button class="btn btn-primary w-100" type="submit">登录</button>
+      </form>
+    </div>
+  </div>
+  <script>
+    function refreshCaptcha() {
+      document.getElementById('captchaImg').src = "{% url 'accounts:captcha' %}?t=" + Date.now();
+    }
+  </script>
+</body>
+</html>

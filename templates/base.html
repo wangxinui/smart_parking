@@ -1,0 +1,53 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}智慧停车管理系统{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="{% url 'dashboard:index' %}">智慧停车管理系统</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:index' %}">数据看板</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'vehicles:vehicle_list' %}">车辆档案</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'vehicles:monthly_list' %}">月卡管理</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">停车业务</a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="{% url 'parking:entry' %}">车辆入场</a></li>
+              <li><a class="dropdown-item" href="{% url 'parking:exit' %}">车辆出场</a></li>
+              <li><a class="dropdown-item" href="{% url 'parking:records' %}">停车记录</a></li>
+              <li><a class="dropdown-item" href="{% url 'parking:anomalies' %}">异常台账</a></li>
+              <li><a class="dropdown-item" href="{% url 'parking:billing_rule' %}">计费规则</a></li>
+            </ul>
+          </li>
+        </ul>
+        <ul class="navbar-nav">
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">{{ request.user.username }}</a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item text-danger" href="{% url 'accounts:logout' %}">注销登录</a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid py-3">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'js/main.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

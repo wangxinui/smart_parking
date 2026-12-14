@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}车辆入场 - 智慧停车管理系统{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">车辆入场</h4>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <h6 class="mb-2">入口摄像头抓拍</h6>
+      <video id="video" class="capture-video" autoplay playsinline></video>
+      <div class="mt-2 d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" onclick="startCamera()">开启摄像头</button>
+        <button class="btn btn-outline-secondary" onclick="stopCamera()">关闭摄像头</button>
+        <button class="btn btn-success" onclick="capture()">抓拍识别</button>
+      </div>
+      <div class="mt-3">
+        <label class="form-label mb-1">或选择本地图片识别</label>
+        <input class="form-control" type="file" id="imageFile" accept="image/*" onchange="uploadImage(this)">
+        <div class="form-text">支持上传本地车辆照片进行车牌识别</div>
+      </div>
+      <div class="mt-3">
+        <img id="preview" class="capture-preview d-none">
+      </div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body" id="resultPanel" style="display:none">
+      <h6 class="mb-2">识别结果</h6>
+      <div class="mb-3">
+        <label class="form-label">车牌号</label>
+        <input class="form-control" id="plateInput" placeholder="车牌号" style="text-transform:uppercase">
+      </div>
+      <div class="row mb-3 small text-muted">
+        <div class="col-4">置信度：<span id="confidenceEl" class="fw-semibold text-dark"></span></div>
+        <div class="col-4">耗时：<span id="elapsedEl"></span></div>
+        <div class="col-4">车牌框：<span id="boxEl"></span></div>
+      </div>
+      <div id="lowEl" class="alert alert-warning py-2 small" style="display:none">
+        识别置信度较低或未识别到车牌，可手动修改后人工确认入场。
+      </div>
+      <button class="btn btn-primary w-100" onclick="confirmEntry()">确认入场</button>
+      <div id="entryResult" class="mt-3"></div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const THRESHOLD = {{ threshold }};
+  const RECOGNIZE_URL = "{% url 'parking:api_recognize' %}";
+  const ENTRY_URL = "{% url 'parking:api_entry' %}";
+  let stream = null;
+  let lastImageName = null;
+  let lastConfidence = 0;
+
+  async function startCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      document.getElementById('video').srcObject = stream;
+    } catch (e) {
+      alert('无法访问摄像头，请通过 http://127.0.0.1:8000 访问并允许摄像头权限');
+    }
+  }
+
+  function stopCamera() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  }
+
+  async function recognizeBlob(blob, filename) {
+    const fd = new FormData();
+    fd.append('image', blob, filename);
+    const res = await apiPost(RECOGNIZE_URL, fd);
+    if (!res.status) { alert(res.error || '识别失败'); return; }
+    handleRecognize(res.data);
+  }
+
+  function handleRecognize(d) {
+    lastImageName = d.image_name;
+    lastConfidence = d.confidence;
+    const preview = document.getElementById('preview');
+    preview.src = d.image_url;
+    preview.classList.remove('d-none');
+    document.getElementById('plateInput').value = d.plate || '';
+    document.getElementById('confidenceEl').textContent = (d.confidence * 100).toFixed(1) + '%';
+    document.getElementById('elapsedEl').textContent = d.elapsed + 's';
+    document.getElementById('boxEl').textContent = d.box && d.box.length ? d.box.join(',') : '无';
+    document.getElementById('lowEl').style.display = d.low_confidence ? '' : 'none';
+    document.getElementById('resultPanel').style.display = '';
+    document.getElementById('entryResult').innerHTML = '';
+  }
+
+  function capture() {
+    const video = document.getElementById('video');
+    if (!video.videoWidth) { alert('请先开启摄像头'); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob((blob) => recognizeBlob(blob, 'entry.jpg'), 'image/jpeg', 0.9);
+  }
+
+  function uploadImage(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    recognizeBlob(file, file.name);
+  }
+
+  async function confirmEntry() {
+    const plate = document.getElementById('plateInput').value.trim().toUpperCase();
+    if (!plate) { alert('请填写车牌号'); return; }
+    const manual = lastConfidence < THRESHOLD;
+    const res = await apiPost(ENTRY_URL, {
+      plate, image_name: lastImageName, confidence: lastConfidence, manual,
+    });
+    const box = document.getElementById('entryResult');
+    if (res.status) {
+      box.innerHTML = `<div class="alert alert-success py-2">
+        入场成功：${res.data.plate_number}，入场时间 ${res.data.entry_time}
+        ${res.data.idempotent ? '（60 秒内重复请求，已幂等处理）' : ''}</div>`;
+    } else {
+      box.innerHTML = `<div class="alert alert-danger py-2">${res.error}</div>`;
+    }
+  }
+</script>
+{% endblock %}
